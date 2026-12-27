@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pink Rose Bouquet</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #e8e8e8;
+      font-family: Consolas, "JetBrains Mono", "Courier New", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: #000000;
+      overflow: hidden;
+      cursor: default;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #caption {
+      position: absolute;
+      left: 0;
+      bottom: clamp(18px, 4vh, 42px);
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+      font-size: clamp(13px, 1.9vw, 18px);
+      letter-spacing: 0.14em;
+      color: #e8e8e8;
+      text-shadow: 0 0 14px rgba(255, 255, 255, 0.18);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.45s,
+                  transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.45s;
+    }
+
+    #caption.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #caption .heart {
+      color: #ff4f79;
+      text-shadow:
+        0 0 10px rgba(255, 79, 121, 0.95),
+        0 0 22px rgba(255, 79, 121, 0.55);
+    }
+
+    /* =========================================================================
+       LUXURY GIFT ENVELOPE INTRO OVERLAY
+       ========================================================================= */
+    #envelope-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 48%, rgba(255, 92, 156, 0.08) 0%, rgba(0, 0, 0, 0) 52%);
+      pointer-events: auto;
+      transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.8s ease;
+    }
+
+    #envelope-overlay.opening {
+      pointer-events: none;
+    }
+
+    #envelope-overlay.hidden {
+      opacity: 0;
+      transform: scale(1.16);
+      visibility: hidden;
+    }
+
+    /* Soft pink glow burst on open */
+    #glow-burst {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 240px;
+      height: 240px;
+      margin-left: -120px;
+      margin-top: -120px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 160, 200, 0.75) 0%, rgba(240, 56, 128, 0.35) 38%, rgba(240, 56, 128, 0) 72%);
+      opacity: 0;
+      transform: scale(0.35);
+      pointer-events: none;
+      z-index: 25;
+      transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.95s ease-out;
+    }
+
+    #glow-burst.active {
+      opacity: 1;
+      transform: scale(4.2);
+    }
+
+    #glow-burst.fade {
+      opacity: 0;
+    }
+
+    .envelope-wrap {
+      perspective: 1100px;
+      cursor: pointer;
+      padding: 16px;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      animation: envFloat 4.2s ease-in-out infinite;
+    }
+
+    #envelope-overlay.opening .envelope-wrap {
+      animation: none;
+    }
+
+    @keyframes envFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .envelope {
+      position: relative;
+      width: min(82vw, 316px);
+      aspect-ratio: 1.52 / 1;
+      border-radius: 10px;
+      background: linear-gradient(155deg, #1b181c 0%, #0d0c0f 60%, #141015 100%);
+      border: 1px solid rgba(255, 214, 234, 0.36);
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.85),
+        0 0 38px rgba(255, 92, 156, 0.16),
+        inset 0 1px 0 rgba(255, 230, 242, 0.16);
+      transform-style: preserve-3d;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.45s ease;
+    }
+
+    .envelope-wrap:hover .envelope,
+    .envelope-wrap:focus-visible .envelope {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow:
+        0 24px 62px rgba(0, 0, 0, 0.88),
+        0 0 52px rgba(255, 92, 156, 0.28),
+        inset 0 1px 0 rgba(255, 230, 242, 0.26);
+    }
+
+    /* Inner dark lining visible when flap opens */
+    .envelope-lining {
+      position: absolute;
+      inset: 1px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #1f0a15 0%, #11060c 46%, #0c0a0d 100%);
+      overflow: hidden;
+    }
+
+    /* Delicate silver-pink bottom & side fold lines */
+    .envelope-body-folds {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 9px;
+      pointer-events: none;
+    }
+
+    /* 3D triangular top flap */
+    .envelope-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 60%;
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      transform-style: preserve-3d;
+      transition: transform 0.78s cubic-bezier(0.32, 0.04, 0.2, 1);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .envelope.is-open .envelope-flap {
+      transform: rotateX(176deg);
+    }
+
+    .envelope-flap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+    }
+
+    /* Glowing pink rose wax seal centered on flap tip */
+    .rose-seal {
+      position: absolute;
+      left: 50%;
+      top: 56%;
+      width: clamp(58px, 16vw, 72px);
+      height: clamp(58px, 16vw, 72px);
+      transform: translate(-50%, -50%) scale(1);
+      z-index: 6;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 38% 34%, #2b0a1b 0%, #14040d 65%, #0c0207 100%);
+      border: 1.4px solid rgba(255, 214, 234, 0.58);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.75),
+        0 0 22px rgba(255, 92, 156, 0.45),
+        inset 0 0 12px rgba(255, 92, 156, 0.28);
+      animation: sealBreath 2.8s ease-in-out infinite;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.35s ease,
+                  box-shadow 0.35s ease;
+    }
+
+    .envelope.is-pulsing .rose-seal {
+      animation: none;
+      transform: translate(-50%, -50%) scale(1.22);
+      box-shadow:
+        0 0 38px rgba(255, 92, 156, 0.85),
+        0 0 64px rgba(255, 214, 234, 0.5),
+        inset 0 0 16px rgba(255, 214, 234, 0.55);
+    }
+
+    .envelope.is-open .rose-seal {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.3);
+    }
+
+    @keyframes sealBreath {
+      0%, 100% {
+        box-shadow:
+          0 6px 18px rgba(0, 0, 0, 0.75),
+          0 0 18px rgba(255, 92, 156, 0.38),
+          inset 0 0 10px rgba(255, 92, 156, 0.22);
+      }
+      50% {
+        box-shadow:
+          0 6px 20px rgba(0, 0, 0, 0.78),
+          0 0 30px rgba(255, 92, 156, 0.68),
+          inset 0 0 14px rgba(255, 214, 234, 0.35);
+      }
+    }
+
+    .rose-seal svg {
+      width: 72%;
+      height: 72%;
+      display: block;
+      filter: drop-shadow(0 0 8px rgba(255, 92, 156, 0.65));
+    }
+
+    #envelope-hint {
+      margin-top: clamp(22px, 4vh, 34px);
+      font-size: clamp(12px, 1.7vw, 15px);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(245, 212, 228, 0.72);
+      text-shadow: 0 0 14px rgba(255, 92, 156, 0.28);
+      animation: hintPulse 2.8s ease-in-out infinite;
+      transition: opacity 0.35s ease;
+    }
+
+    #envelope-overlay.opening #envelope-hint {
+      opacity: 0;
+      animation: none;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 0.95; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage" title="Double-click to pulse glow">
+    <canvas id="scene"></canvas>
+
+    <!-- Soft glow burst behind transition -->
+    <div id="glow-burst" aria-hidden="true"></div>
+
+    <!-- Sleek Luxury Gift Envelope Intro -->
+    <div id="envelope-overlay">
+      <div class="envelope-wrap" id="envelope-trigger" role="button" tabindex="0" aria-label="Tap to open gift envelope">
+        <div class="envelope" id="envelope">
+          <div class="envelope-lining"></div>
+
+          <!-- Front side & bottom triangular folds with metallic silver-pink edge -->
+          <svg class="envelope-body-folds" viewBox="0 0 320 210" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="foldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#19161b" />
+                <stop offset="100%" stop-color="#0d0c0f" />
+              </linearGradient>
+              <linearGradient id="edgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="rgba(255,214,234,0.16)" />
+                <stop offset="50%" stop-color="rgba(255,214,234,0.45)" />
+                <stop offset="100%" stop-color="rgba(255,214,234,0.16)" />
+              </linearGradient>
+            </defs>
+            <polygon points="0,0 160,118 0,210" fill="url(#foldGrad)" stroke="rgba(255,214,234,0.14)" stroke-width="0.9" />
+            <polygon points="320,0 160,118 320,210" fill="url(#foldGrad)" stroke="rgba(255,214,234,0.14)" stroke-width="0.9" />
+            <polygon points="0,210 160,104 320,210" fill="#121014" stroke="url(#edgeGrad)" stroke-width="1.1" />
+          </svg>
+
+          <!-- 3D Folding Top Flap -->
+          <div class="envelope-flap" aria-hidden="true">
+            <svg viewBox="0 0 320 126" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="flapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#221d24" />
+                  <stop offset="100%" stop-color="#121014" />
+                </linearGradient>
+              </defs>
+              <polygon points="0,0 320,0 160,122" fill="url(#flapGrad)" stroke="rgba(255,214,234,0.42)" stroke-width="1.2" />
+            </svg>
+          </div>
+
+          <!-- Center Glowing Pink Rose Emblem Seal -->
+          <div class="rose-seal" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <defs>
+                <radialGradient id="roseCore" cx="50%" cy="48%" r="50%">
+                  <stop offset="0%" stop-color="#ffd6ea" />
+                  <stop offset="45%" stop-color="#ff5c9c" />
+                  <stop offset="100%" stop-color="#7a0838" />
+                </radialGradient>
+              </defs>
+              <!-- Outer lush petals -->
+              <path d="M32 10c7 0 13 5 14 12 6 3 9 10 6 17-3 7-10 11-17 10-7 2-15-1-19-8-4-7-2-15 4-19 1-7 6-12 12-12z"
+                    fill="#7a0838" stroke="#ffd6ea" stroke-width="1.1" stroke-opacity="0.7" />
+              <!-- Mid overlapping rose petals -->
+              <path d="M32 16c6 0 11 4 11 10 4 3 5 9 2 14-3 4-9 6-14 4-6 1-11-2-13-7-2-5 0-11 4-13 1-5 5-8 10-8z"
+                    fill="#f03880" stroke="#ffd6ea" stroke-width="1" stroke-opacity="0.82" />
+              <!-- Inner curled spiral bud -->
+              <path d="M32 22c4 0 8 3 8 8 0 4-3 8-8 8s-8-3-8-7c0-3 2-6 5-6 3 0 5 2 5 5 0 2-1 3-3 3-1.5 0-2.5-1-2.5-2.2"
+                    fill="url(#roseCore)" stroke="#fff2f8" stroke-width="1.35" stroke-linecap="round" />
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div id="envelope-hint">Tap to open</div>
+    </div>
+
+    <div id="caption">Yours, forever. <span class="heart">♥</span></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. CANVAS & OFFSCREEN LAYERS (ZERO-LAG ARCHITECTURE)
+      // =========================================================================
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const stage = document.getElementById("stage");
+
+      // High-res offscreen canvas rendered ONCE on initialization
+      const bouquetCanvas = document.createElement("canvas");
+      const bCtx = bouquetCanvas.getContext("2d");
+
+      // Separate pre-rendered layers for independent 60fps animation
+      const wrapCanvas = document.createElement("canvas");
+      const wCtx = wrapCanvas.getContext("2d");
+
+      const ribbonCanvas = document.createElement("canvas");
+      const rCtx = ribbonCanvas.getContext("2d");
+
+      const tagCanvas = document.createElement("canvas");
+      const tCtx = tagCanvas.getContext("2d");
+
+      const roseSprites = [];
+
+      // Downscaled blurred bloom layer rendered ONCE on initialization
+      const bloomCanvas = document.createElement("canvas");
+      const gCtx = bloomCanvas.getContext("2d");
+
+      const TAU = Math.PI * 2;
+      const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+      // Fixed design coordinate system (centered bouquet)
+      const BASE_W = 860;
+      const BASE_H = 1040;
+      const CX = BASE_W * 0.5;
+      const CY = BASE_H * 0.44;
+      const KNOT_X = CX;
+      const KNOT_Y = CY + 236;
+
+      // Deterministic PRNG for consistent, balanced artwork
+      let seed = 73915;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+
+      function clamp(x, lo, hi) {
+        return x < lo ? lo : x > hi ? hi : x;
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function mixRGB(a, b, t) {
+        return [
+          Math.round(a[0] + (b[0] - a[0]) * t),
+          Math.round(a[1] + (b[1] - a[1]) * t),
+          Math.round(a[2] + (b[2] - a[2]) * t)
+        ];
+      }
+
+      function rgba(c, a) {
+        return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+      }
+
+      // Color palette
+      const ROSE_SHADOW  = [77, 4, 34];      // #4d0422 deep crimson core
+      const ROSE_DEEP    = [122, 8, 56];     // #7a0838 deep magenta shadow
+      const ROSE_MID     = [240, 56, 128];   // #f03880 vibrant rose pink
+      const ROSE_BRIGHT  = [255, 92, 156];   // #ff5c9c hot pink
+      const ROSE_RIM     = [255, 214, 234];  // #ffd6ea glowing white-pink rim
+      const ROSE_SPEC    = [255, 245, 250];  // near-white specular bead
+
+      const LEAF_DARK    = [14, 59, 32];     // #0e3b20
+      const LEAF_MID     = [27, 102, 56];    // #1b6638
+      const LEAF_LIGHT   = [45, 138, 78];    // #2d8a4e
+
+      const WRAP_DARK    = [72, 74, 86];
+      const WRAP_MID     = [166, 168, 180];
+      const WRAP_LIGHT   = [238, 240, 248];
+
+      const RIB_DARK     = [150, 152, 166];
+      const RIB_LIGHT    = [250, 251, 255];
+
+      // =========================================================================
+      // 2. PRE-RENDER HIGH-RES BOUQUET ONCE
+      // =========================================================================
+      function drawBeadedWrapper(c) {
+        const topY = CY + 42;
+        const waistY = KNOT_Y;
+        const bottomY = CY + 392;
+
+        // Upper flared pleated cone
+        const cols = 104;
+        const rows = 44;
+        for (let r = 0; r < rows; r++) {
+          const t = r / (rows - 1); // 0 = waist, 1 = upper rim under leaves
+          const y = lerp(waistY, topY, t);
+          const halfW = lerp(38, 232, Math.pow(t, 0.88));
+
+          for (let col = 0; col < cols; col++) {
+            const u = col / (cols - 1); // 0..1 left to right
+            const angle = (u - 0.5) * Math.PI;
+            const depthFactor = Math.cos(angle);
+            const pleat = Math.sin(u * Math.PI * 14 + t * 1.1) * 0.5 + 0.5;
+            const foldRidge = Math.pow(pleat, 2.2);
+
+            const x = CX + Math.sin(angle) * halfW * (1 + 0.03 * pleat);
+            const py = y + Math.cos(angle) * lerp(8, 34, t) - pleat * 6 * t;
+
+            const isEdge = col < 2 || col > cols - 3 || r > rows - 2;
+            const shade = clamp(0.18 + 0.55 * depthFactor + 0.35 * foldRidge + (isEdge ? 0.35 : 0), 0, 1);
+            const color = mixRGB(WRAP_DARK, shade > 0.72 ? WRAP_LIGHT : WRAP_MID, shade);
+            const alpha = clamp(0.32 + 0.58 * depthFactor + (isEdge ? 0.25 : 0), 0.15, 0.96);
+
+            c.fillStyle = rgba(color, alpha);
+            if ((r + col) % 4 === 0 && foldRidge > 0.65) {
+              c.font = "bold 7px Consolas, monospace";
+              c.fillText(":", x, py);
+            } else {
+              const rad = isEdge ? 1.55 : (foldRidge > 0.7 ? 1.35 : 0.95);
+              c.beginPath();
+              c.arc(x, py, rad, 0, TAU);
+              c.fill();
+            }
+          }
+        }
+
+        // Lower flared pleated skirt below the waist knot
+        const bRows = 32;
+        const bCols = 68;
+        for (let r = 0; r < bRows; r++) {
+          const t = r / (bRows - 1); // 0 = waist, 1 = bottom hem
+          const y = lerp(waistY + 6, bottomY, t);
+          const halfW = lerp(34, 88, Math.pow(t, 0.85));
+
+          for (let col = 0; col < bCols; col++) {
+            const u = col / (bCols - 1);
+            const angle = (u - 0.5) * Math.PI;
+            const depthFactor = Math.cos(angle);
+            const pleat = Math.sin(u * Math.PI * 10 - t * 0.8) * 0.5 + 0.5;
+            const x = CX + Math.sin(angle) * halfW;
+            const py = y + Math.cos(angle) * lerp(4, 14, t) + pleat * 4 * t;
+
+            const isEdge = col < 2 || col > bCols - 3 || r > bRows - 2;
+            const shade = clamp(0.2 + 0.52 * depthFactor + 0.34 * pleat + (isEdge ? 0.3 : 0), 0, 1);
+            const color = mixRGB(WRAP_DARK, shade > 0.72 ? WRAP_LIGHT : WRAP_MID, shade);
+            const alpha = clamp(0.28 + 0.62 * depthFactor, 0.14, 0.94);
+
+            c.fillStyle = rgba(color, alpha);
+            const rad = isEdge ? 1.5 : 1.05;
+            c.beginPath();
+            c.arc(x, py, rad, 0, TAU);
+            c.fill();
+          }
+        }
+      }
+
+      function drawCollarLeaves(c) {
+        // Positioned strictly along the outer edges & underside of the rose dome
+        const leafAngles = [
+          -2.75, -2.50, -2.22, -1.95, -1.68, -1.42, -1.16,
+          -0.88, -0.62, -0.35,  0.15,  0.42,  0.70,  0.98,
+           1.28,  1.58,  1.88,  2.18,  2.48,  2.78,  3.02
+        ];
+
+        leafAngles.forEach((ang, idx) => {
+          const isBottomArc = ang > 0.1 && ang < 3.05;
+          const baseDistX = 165 + (rand() - 0.5) * 18;
+          const baseDistY = 122 + (isBottomArc ? 26 : 6) + (rand() - 0.5) * 14;
+          const ox = CX + Math.cos(ang) * baseDistX;
+          const oy = CY + Math.sin(ang) * baseDistY + (isBottomArc ? 12 : -8);
+
+          const len = 62 + rand() * 34;
+          const wid = 24 + rand() * 10;
+          const rows = 14;
+          const cols = 11;
+
+          c.save();
+          c.translate(ox, oy);
+          c.rotate(ang + Math.PI * 0.5);
+
+          for (let r = 0; r < rows; r++) {
+            const s = r / (rows - 1); // 0 = stem base, 1 = tip
+            const w = Math.sin(Math.pow(s, 0.72) * Math.PI) * wid;
+            const y = -s * len;
+
+            for (let col = 0; col < cols; col++) {
+              const v = (col / (cols - 1)) * 2 - 1;
+              const x = v * w;
+              const isEdge = col === 0 || col === cols - 1 || r === rows - 1;
+              const isVein = Math.abs(v) < 0.14;
+
+              let color = mixRGB(LEAF_DARK, LEAF_MID, s * 0.85);
+              if (isEdge) color = mixRGB(color, LEAF_LIGHT, 0.82);
+              else if (isVein) color = mixRGB(color, LEAF_LIGHT, 0.45);
+
+              c.fillStyle = rgba(color, isEdge ? 0.96 : 0.82);
+              if (isEdge && r % 2 === 0) {
+                c.beginPath();
+                c.arc(x, y, 1.55, 0, TAU);
+                c.fill();
+              } else {
+                c.beginPath();
+                c.arc(x, y, isVein ? 1.25 : 1.05, 0, TAU);
+                c.fill();
+              }
+            }
+          }
+
+          c.restore();
+          void idx;
+        });
+      }
+
+      // Draw a single ultra-crisp, iconic spiral pink rose
+      function drawRose(c, cx, cy, radius, petalCount, rotOffset) {
+        c.save();
+        c.translate(cx, cy);
+
+        // Soft deep-magenta inner backdrop so every rose head separates cleanly
+        const bgGrad = c.createRadialGradient(0, 0, radius * 0.08, 0, 0, radius * 1.02);
+        bgGrad.addColorStop(0, "rgba(77,4,34,0.92)");
+        bgGrad.addColorStop(0.58, "rgba(122,8,56,0.65)");
+        bgGrad.addColorStop(1, "rgba(122,8,56,0)");
+        c.fillStyle = bgGrad;
+        c.beginPath();
+        c.arc(0, 0, radius * 1.02, 0, TAU);
+        c.fill();
+
+        // Draw petals from OUTERMOST to INNERMOST or INNERMOST to OUTERMOST
+        // Drawing outermost first creates lush overlapping layers towards the tight glowing core
+        for (let k = petalCount - 1; k >= 0; k--) {
+          const q = k / (petalCount - 1); // 0 = tight center, 1 = wide outer petal
+          const angle = rotOffset + k * GOLDEN;
+          const dist = radius * (0.04 + 0.36 * Math.pow(q, 0.92));
+          const pWid = radius * (0.28 + 0.64 * Math.pow(q, 0.80));
+          const pLen = radius * (0.22 + 0.56 * Math.pow(q, 0.85));
+
+          c.save();
+          c.rotate(angle);
+          c.translate(dist, 0);
+
+          // Subtle dark shadow mask under each petal to separate overlapping layers sharply
+          c.fillStyle = q < 0.25 ? "rgba(58,2,26,0.82)" : "rgba(77,4,34,0.62)";
+          c.beginPath();
+          c.ellipse(pLen * 0.14, 0, pLen * 0.52, pWid * 0.56, 0, 0, TAU);
+          c.fill();
+
+          // Dense curved beaded ribbons & fine micro-glyph rim along the petal surface
+          const ribRows = q < 0.35 ? 6 : 8;
+          const arcSteps = q < 0.35 ? 16 : 24;
+
+          for (let ir = 0; ir < ribRows; ir++) {
+            const s = ir / (ribRows - 1); // 0 = inner base, 1 = outer curled lip
+            const isLip = ir === ribRows - 1;
+            const isNearLip = ir === ribRows - 2;
+
+            const rx = pLen * (0.16 + 0.84 * s) * 0.54;
+            const ry = pWid * (0.26 + 0.74 * s) * 0.56;
+
+            for (let ia = 0; ia < arcSteps; ia++) {
+              const u = (ia / (arcSteps - 1)) * 2 - 1; // -1..1 across petal arc
+              const arcAng = u * (1.18 - 0.14 * q);
+              // Gentle organic ruffle along outer edge
+              const ruffle = Math.sin(u * Math.PI * 2.5 + k * 0.9) * (2.6 * q * s);
+              const px = Math.cos(arcAng) * (rx + ruffle) + pLen * 0.08 * (1 - u * u);
+              const py = Math.sin(arcAng) * ry;
+
+              // Rich rose color gradient from crimson core -> vibrant pink -> glowing white-pink lip
+              let col;
+              if (q < 0.24) {
+                col = mixRGB(ROSE_SHADOW, ROSE_DEEP, s);
+                if (isLip) col = mixRGB(col, ROSE_BRIGHT, 0.75);
+              } else if (q < 0.58) {
+                col = mixRGB(ROSE_DEEP, ROSE_MID, s * 0.92);
+                if (isNearLip) col = mixRGB(col, ROSE_BRIGHT, 0.65);
+                if (isLip) col = mixRGB(ROSE_BRIGHT, ROSE_RIM, 0.78);
+              } else {
+                col = mixRGB(ROSE_DEEP, ROSE_BRIGHT, 0.25 + 0.75 * s);
+                if (isNearLip) col = mixRGB(col, ROSE_RIM, 0.45);
+                if (isLip) col = mixRGB(ROSE_RIM, ROSE_SPEC, 0.55);
+              }
+
+              const alpha = isLip ? 0.98 : isNearLip ? 0.92 : 0.72 + 0.22 * s;
+              c.fillStyle = rgba(col, alpha);
+
+              if (isLip) {
+                // Crisp beaded luminous rim dots
+                c.beginPath();
+                c.arc(px, py, (ia % 2 === 0 ? 1.85 : 1.4), 0, TAU);
+                c.fill();
+              } else if (isNearLip && ia % 3 === 0) {
+                c.font = "bold 7px Consolas, monospace";
+                c.fillText("*", px, py);
+              } else {
+                c.beginPath();
+                c.arc(px, py, 1.05 + 0.25 * s, 0, TAU);
+                c.fill();
+              }
+            }
+          }
+
+          c.restore();
+        }
+
+        // Crisp bright spiral highlight right in the center bud
+        for (let i = 0; i < 24; i++) {
+          const t = i / 23;
+          const a = rotOffset + t * TAU * 1.9;
+          const r = radius * 0.02 + t * radius * 0.14;
+          c.fillStyle = rgba(mixRGB(ROSE_BRIGHT, ROSE_RIM, 0.5 + 0.5 * (1 - t)), 0.92);
+          c.beginPath();
+          c.arc(Math.cos(a) * r, Math.sin(a) * r, 1.25, 0, TAU);
+          c.fill();
+        }
+
+        c.restore();
+      }
+
+      function drawRibbonAndBow(c) {
+        c.save();
+
+        // Helper to draw a textured beaded satin ribbon band along a cubic bezier
+        function drawSatinCurve(p0, p1, p2, p3, widthStart, widthEnd, steps, ribs) {
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const u = 1 - t;
+            const x = u * u * u * p0[0] + 3 * t * u * u * p1[0] + 3 * t * t * u * p2[0] + t * t * t * p3[0];
+            const y = u * u * u * p0[1] + 3 * t * u * u * p1[1] + 3 * t * t * u * p2[1] + t * t * t * p3[1];
+
+            // Derivative tangent for normal width offset
+            const dx = 3 * u * u * (p1[0] - p0[0]) + 6 * u * t * (p2[0] - p1[0]) + 3 * t * t * (p3[0] - p2[0]);
+            const dy = 3 * u * u * (p1[1] - p0[1]) + 6 * u * t * (p2[1] - p1[1]) + 3 * t * t * (p3[1] - p2[1]);
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+
+            const w = lerp(widthStart, widthEnd, t);
+            for (let r = 0; r < ribs; r++) {
+              const v = (r / (ribs - 1)) * 2 - 1;
+              const isEdge = r === 0 || r === ribs - 1;
+              const px = x + nx * w * v;
+              const py = y + ny * w * v;
+
+              const shimmer = Math.sin(t * Math.PI * 1.4 + v * 0.5) * 0.25 + 0.75;
+              const col = isEdge ? RIB_LIGHT : mixRGB(RIB_DARK, RIB_LIGHT, shimmer);
+              c.fillStyle = rgba(col, isEdge ? 0.96 : 0.76 + 0.2 * shimmer);
+              c.beginPath();
+              c.arc(px, py, isEdge ? 1.7 : 1.15, 0, TAU);
+              c.fill();
+            }
+          }
+        }
+
+        // Waist band
+        drawSatinCurve(
+          [KNOT_X - 42, KNOT_Y - 2],
+          [KNOT_X - 18, KNOT_Y + 8],
+          [KNOT_X + 18, KNOT_Y + 8],
+          [KNOT_X + 42, KNOT_Y - 2],
+          11, 11, 36, 7
+        );
+
+        // Two wide symmetrical loops
+        [-1, 1].forEach((s) => {
+          drawSatinCurve(
+            [KNOT_X, KNOT_Y - 2],
+            [KNOT_X + s * 108, KNOT_Y - 76],
+            [KNOT_X + s * 156, KNOT_Y + 46],
+            [KNOT_X + s * 8, KNOT_Y + 6],
+            9, 22, 58, 9
+          );
+        });
+
+        // Two graceful flowing tapered tails extending downward
+        [-1, 1].forEach((s) => {
+          drawSatinCurve(
+            [KNOT_X + s * 8, KNOT_Y + 8],
+            [KNOT_X + s * 36, KNOT_Y + 68],
+            [KNOT_X + s * 64, KNOT_Y + 132],
+            [KNOT_X + s * 86, KNOT_Y + 194],
+            14, 19, 54, 8
+          );
+        });
+
+        // Plump glowing center knot
+        for (let i = 0; i < 160; i++) {
+          const a = i * GOLDEN;
+          const rad = Math.sqrt(i / 160) * 18;
+          const x = KNOT_X + Math.cos(a) * rad * 1.15;
+          const y = KNOT_Y + Math.sin(a) * rad * 0.92;
+          const tone = 1 - rad / 22;
+          c.fillStyle = rgba(mixRGB(RIB_DARK, RIB_LIGHT, 0.55 + 0.45 * tone), 0.94);
+          c.beginPath();
+          c.arc(x, y, 1.45, 0, TAU);
+          c.fill();
+        }
+
+        c.restore();
+      }
+
+      function drawGiftTag(c) {
+        const startX = KNOT_X + 20;
+        const startY = KNOT_Y + 4;
+        const endX = KNOT_X + 86;
+        const endY = KNOT_Y + 68;
+
+        c.save();
+
+        // Thin silver string from knot to tag eyelet
+        c.strokeStyle = "rgba(235,238,248,0.88)";
+        c.lineWidth = 1.3;
+        c.beginPath();
+        c.moveTo(startX, startY);
+        c.lineTo(endX, endY);
+        c.stroke();
+
+        // Tilted black rectangular tag with crisp thin white border
+        c.translate(endX, endY);
+        c.rotate(0.46); // ~26 degrees tilt
+
+        const w = 112;
+        const h = 44;
+        c.fillStyle = "#060608";
+        c.strokeStyle = "#eaeaf0";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.roundRect(0, -h * 0.5, w, h, 5);
+        c.fill();
+        c.stroke();
+
+        // Eyelet circle
+        c.beginPath();
+        c.arc(13, 0, 4.2, 0, TAU);
+        c.stroke();
+
+        // Exact text: "for you"
+        c.fillStyle = "#f2f2f6";
+        c.font = '15px Consolas, "JetBrains Mono", "Courier New", monospace';
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("for you", w * 0.56, 0.5);
+
+        c.restore();
+      }
+
+      function preRenderBouquet() {
+        bouquetCanvas.width = BASE_W;
+        bouquetCanvas.height = BASE_H;
+        bCtx.clearRect(0, 0, BASE_W, BASE_H);
+
+        bCtx.textAlign = "center";
+        bCtx.textBaseline = "middle";
+
+        // 0a. Wrap + collar leaves layer (static base)
+        wrapCanvas.width = BASE_W;
+        wrapCanvas.height = BASE_H;
+        wCtx.clearRect(0, 0, BASE_W, BASE_H);
+        wCtx.textAlign = "center";
+        wCtx.textBaseline = "middle";
+        drawBeadedWrapper(wCtx);
+        drawCollarLeaves(wCtx);
+
+        // 0b. Ribbon & bow layer (anchored at waist knot for gentle breeze sway)
+        const ribPad = 210;
+        const ribW = ribPad * 2;
+        const ribH = 260;
+        ribbonCanvas.width = ribW;
+        ribbonCanvas.height = ribH;
+        rCtx.clearRect(0, 0, ribW, ribH);
+        rCtx.save();
+        rCtx.translate(ribPad - KNOT_X, 42 - KNOT_Y);
+        drawRibbonAndBow(rCtx);
+        rCtx.restore();
+
+        // 0c. Gift tag layer (anchored at string eyelet for pendulum swing)
+        const tagAnchorX = KNOT_X + 20;
+        const tagAnchorY = KNOT_Y + 4;
+        const tagW = 240;
+        const tagH = 180;
+        tagCanvas.width = tagW;
+        tagCanvas.height = tagH;
+        tCtx.clearRect(0, 0, tagW, tagH);
+        tCtx.save();
+        tCtx.translate(18 - tagAnchorX, 14 - tagAnchorY);
+        drawGiftTag(tCtx);
+        tCtx.restore();
+
+        // 1. Pleated wrapping paper behind & below (for bloom pass)
+        drawBeadedWrapper(bCtx);
+
+        // 2. Dark emerald collar leaves framing the rose dome (for bloom pass)
+        drawCollarLeaves(bCtx);
+
+        // 3. Nine clearly separated, large, high-detail spiral pink roses
+        const roses = [
+          // Back / upper dome crown
+          { x: CX - 102, y: CY - 134, r: 78, p: 28, rot: 0.4 },
+          { x: CX +   4, y: CY - 152, r: 76, p: 28, rot: 1.7 },
+          { x: CX + 106, y: CY - 130, r: 78, p: 28, rot: 2.8 },
+          // Outer sides
+          { x: CX - 166, y: CY -  22, r: 74, p: 30, rot: 0.9 },
+          { x: CX + 166, y: CY -  20, r: 74, p: 30, rot: 2.1 },
+          // Mid flanking pair
+          { x: CX -  98, y: CY +  32, r: 80, p: 32, rot: 1.2 },
+          { x: CX + 102, y: CY +  34, r: 80, p: 32, rot: 3.0 },
+          // Lower-front focal rose
+          { x: CX -   4, y: CY +  88, r: 84, p: 34, rot: 0.6 },
+          // Hero center rose (largest, topmost overlap)
+          { x: CX +   0, y: CY -  24, r: 102, p: 36, rot: 0.15 }
+        ];
+
+        roseSprites.length = 0;
+        roses.forEach((rose, idx) => {
+          drawRose(bCtx, rose.x, rose.y, rose.r, rose.p, rose.rot);
+
+          // Individual offscreen sprite canvas for independent per-rose animation
+          const pad = Math.ceil(rose.r * 1.28);
+          const spriteSize = pad * 2;
+          const spriteCanvas = document.createElement("canvas");
+          spriteCanvas.width = spriteSize;
+          spriteCanvas.height = spriteSize;
+          const sCtx = spriteCanvas.getContext("2d");
+          sCtx.textAlign = "center";
+          sCtx.textBaseline = "middle";
+          drawRose(sCtx, pad, pad, rose.r, rose.p, rose.rot);
+
+          // Individual soft bloom sprite for per-rose glow pulse
+          const bloomSprite = document.createElement("canvas");
+          const bSize = Math.max(32, Math.round(spriteSize * 0.48));
+          bloomSprite.width = bSize;
+          bloomSprite.height = bSize;
+          const bsCtx = bloomSprite.getContext("2d");
+          bsCtx.filter = "blur(6px)";
+          bsCtx.drawImage(spriteCanvas, 0, 0, bSize, bSize);
+          bsCtx.filter = "none";
+
+          // Radial direction from bouquet center for subtle nod/lift
+          const dx = rose.x - CX;
+          const dy = rose.y - CY;
+          const dist = Math.hypot(dx, dy) || 1;
+
+          roseSprites.push({
+            canvas: spriteCanvas,
+            bloom: bloomSprite,
+            x: rose.x,
+            y: rose.y,
+            pad,
+            size: spriteSize,
+            nx: dx / dist,
+            ny: dy / dist,
+            phase: idx * 0.85 + (idx % 3) * 0.4,
+            delay: idx * 0.065,
+            rotAmp: (idx === 8 ? 0.018 : 0.034) * (idx % 2 === 0 ? 1 : -1),
+            breathAmp: idx === 8 ? 0.022 : 0.027
+          });
+        });
+
+        // 4. Shimmering silver-white satin ribbon, bow & knot (for bloom pass)
+        drawRibbonAndBow(bCtx);
+
+        // 5. Tilted black gift tag ("for you") (for bloom pass)
+        drawGiftTag(bCtx);
+
+        // Pre-render soft bloom layer ONCE (zero filter cost during animation!)
+        bloomCanvas.width = Math.round(BASE_W * 0.42);
+        bloomCanvas.height = Math.round(BASE_H * 0.42);
+        gCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+        gCtx.filter = "blur(9px)";
+        gCtx.drawImage(bouquetCanvas, 0, 0, bloomCanvas.width, bloomCanvas.height);
+        gCtx.filter = "none";
+      }
+
+      // =========================================================================
+      // 3. LIGHTWEIGHT DRIFTING PETALS & SPARKLES (~18 PETALS)
+      // =========================================================================
+      const floatingPetals = [];
+      for (let i = 0; i < 18; i++) {
+        const leftSide = i % 2 === 0;
+        const xNorm = leftSide ? lerp(-0.46, -0.24, rand()) : lerp(0.24, 0.46, rand());
+        floatingPetals.push({
+          bx: xNorm,
+          by: lerp(-0.36, 0.24, rand()),
+          size: lerp(7, 14, rand()),
+          rot: rand() * TAU,
+          rotSpeed: (rand() - 0.5) * 0.7,
+          phase: rand() * TAU,
+          speed: lerp(0.45, 0.9, rand())
+        });
+      }
+
+      const sparkles = [];
+      for (let i = 0; i < 16; i++) {
+        sparkles.push({
+          x: lerp(-0.42, 0.42, rand()),
+          y: lerp(-0.42, 0.36, rand()),
+          r: lerp(0.9, 2.1, rand()),
+          phase: rand() * TAU,
+          speed: lerp(1.4, 2.8, rand())
+        });
+      }
+
+      // =========================================================================
+      // 4. RESPONSIVE SIZING & PARALLAX INTERACTION
+      // =========================================================================
+      let viewW = 0, viewH = 0, dpr = 1;
+      let targetX = 0, targetY = 0;
+      let curX = 0, curY = 0;
+      let bloomPulseBoost = 0;
+
+      // Envelope intro reveal state
+      const envelopeOverlay = document.getElementById("envelope-overlay");
+      const envelopeTrigger = document.getElementById("envelope-trigger");
+      const envelopeEl = document.getElementById("envelope");
+      const glowBurst = document.getElementById("glow-burst");
+      const captionEl = document.getElementById("caption");
+
+      let isRevealed = false;
+      let isOpening = false;
+      let revealProgress = 0;
+      let revealStartTime = 0;
+      function openEnvelope() {
+        if (isOpening || isRevealed) return;
+        isOpening = true;
+        envelopeOverlay.classList.add("opening");
+
+        // 1. Pulse and scale up the glowing rose seal
+        envelopeEl.classList.add("is-pulsing");
+
+        // 2. Smoothly flip the top envelope flap open in 3D
+        setTimeout(() => {
+          envelopeEl.classList.remove("is-pulsing");
+          envelopeEl.classList.add("is-open");
+        }, 200);
+
+        // 3. Soft pink glow burst & fade out envelope
+        setTimeout(() => {
+          glowBurst.classList.add("active");
+          envelopeOverlay.classList.add("hidden");
+        }, 660);
+
+        // 4. Reveal the pre-rendered bouquet + caption + glow pulse
+        setTimeout(() => {
+          isRevealed = true;
+          revealStartTime = performance.now();
+          bloomPulseBoost = 0.58;
+          captionEl.classList.add("visible");
+          glowBurst.classList.add("fade");
+        }, 820);
+      }
+
+      envelopeTrigger.addEventListener("click", openEnvelope);
+      envelopeTrigger.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openEnvelope();
+        }
+      });
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function onMove(e) {
+        const px = e.touches ? e.touches[0].clientX : e.clientX;
+        const py = e.touches ? e.touches[0].clientY : e.clientY;
+        targetX = (px / viewW - 0.5) * 2;
+        targetY = (py / viewH - 0.5) * 2;
+      }
+
+      stage.addEventListener("dblclick", () => {
+        if (!isRevealed) return;
+        bloomPulseBoost = 0.55;
+      });
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("mousemove", onMove, { passive: true });
+      window.addEventListener("touchmove", onMove, { passive: true });
+
+      // =========================================================================
+      // 5. ULTRA-SMOOTH 60FPS ANIMATION LOOP
+      // =========================================================================
+      function animate(now) {
+        const t = now * 0.001;
+
+        // Smooth parallax interpolation
+        curX = lerp(curX, targetX, 0.06);
+        curY = lerp(curY, targetY, 0.06);
+        bloomPulseBoost *= 0.94;
+
+        // Clear pure black
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Smooth bouquet reveal interpolation (0.85 -> 1.0 scale, 0 -> 1 alpha)
+        if (isRevealed && revealProgress < 1) {
+          revealProgress = Math.min(1, revealProgress + 0.032);
+        }
+        const easedReveal = 1 - Math.pow(1 - revealProgress, 3);
+        const revealScale = lerp(0.85, 1.0, easedReveal);
+
+        // Fit bouquet generously in viewport
+        const scale = Math.min((viewW * 0.96) / BASE_W, (viewH * 0.88) / BASE_H) * revealScale;
+        const drawW = BASE_W * scale;
+        const drawH = BASE_H * scale;
+        const swayX = curX * 14 + Math.sin(t * 0.65) * 4;
+        const bobY = curY * 10 + Math.sin(t * 0.95) * 7;
+        const tilt = curX * 0.032 + Math.sin(t * 0.45) * 0.012;
+
+        const centerX = viewW * 0.5 + swayX;
+        const centerY = viewH * 0.46 + bobY;
+
+        // Draw pre-rendered bouquet only once revealed (stays zero-lag behind envelope)
+        if (revealProgress > 0.001) {
+          const elapsedSinceReveal = Math.max(0, (now - revealStartTime) * 0.001);
+
+          ctx.save();
+          ctx.translate(centerX, centerY);
+          ctx.rotate(tilt);
+
+          const glowAlpha = clamp((0.36 + Math.sin(t * 1.4) * 0.07 + bloomPulseBoost) * easedReveal, 0, 0.92);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = glowAlpha;
+          ctx.drawImage(bloomCanvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+
+          // 1. Wrap & collar leaves layer
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = easedReveal;
+          ctx.drawImage(wrapCanvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+
+          // 2. Each of the 9 roses animated independently (bloom pop-in, breathing, sway, nod, shimmer)
+          for (let i = 0; i < roseSprites.length; i++) {
+            const rs = roseSprites[i];
+            const localT = Math.max(0, elapsedSinceReveal - rs.delay);
+            // Smooth entrance bloom with subtle overshoot
+            const popRaw = clamp(localT / 0.55, 0, 1);
+            const popEase = popRaw < 1
+              ? 1 - Math.pow(1 - popRaw, 3) + Math.sin(popRaw * Math.PI) * 0.08 * (1 - popRaw)
+              : 1;
+
+            const breath = 1 + Math.sin(t * 1.65 + rs.phase) * rs.breathAmp;
+            const rot = Math.sin(t * 1.15 + rs.phase) * rs.rotAmp;
+            const nod = Math.sin(t * 1.4 + rs.phase * 1.2) * 3.2;
+
+            const rx = (rs.x - CX + rs.nx * nod) * scale;
+            const ry = (rs.y - CY + rs.ny * nod) * scale;
+            const rDrawSize = rs.size * scale * popEase * breath;
+
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(rot);
+
+            // Per-rose soft bloom pulse
+            const roseGlow = clamp((0.26 + Math.sin(t * 2.1 + rs.phase) * 0.09 + bloomPulseBoost * 0.65) * popEase * easedReveal, 0, 0.85);
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = roseGlow;
+            ctx.drawImage(rs.bloom, -rDrawSize * 0.5, -rDrawSize * 0.5, rDrawSize, rDrawSize);
+
+            // Crisp rose sprite
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = clamp(popEase * easedReveal, 0, 1);
+            ctx.drawImage(rs.canvas, -rDrawSize * 0.5, -rDrawSize * 0.5, rDrawSize, rDrawSize);
+
+            // Per-rose diagonal specular shimmer sweep
+            const sweepPhase = ((t * 0.34 + rs.phase * 0.17) % 3.2) - 1.1;
+            if (sweepPhase > -0.8 && sweepPhase < 1.8) {
+              const half = rDrawSize * 0.45;
+              const grad = ctx.createLinearGradient(-half, -half + sweepPhase * half, half, half + sweepPhase * half);
+              grad.addColorStop(0, "rgba(255, 242, 248, 0)");
+              grad.addColorStop(0.5, "rgba(255, 232, 244, 0.24)");
+              grad.addColorStop(1, "rgba(255, 242, 248, 0)");
+              ctx.globalCompositeOperation = "lighter";
+              ctx.globalAlpha = popEase * easedReveal;
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(0, 0, half * 0.82, 0, TAU);
+              ctx.fill();
+            }
+
+            ctx.restore();
+          }
+
+          // 3. Ribbon & bow with gentle breeze sway
+          const ribSway = Math.sin(t * 1.35 + 0.4) * 0.045 + curX * 0.025;
+          const ribAnchorX = (KNOT_X - CX) * scale;
+          const ribAnchorY = (KNOT_Y - CY) * scale;
+          ctx.save();
+          ctx.translate(ribAnchorX, ribAnchorY);
+          ctx.rotate(ribSway);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = easedReveal;
+          ctx.drawImage(
+            ribbonCanvas,
+            -(ribbonCanvas.width * 0.5) * scale,
+            -42 * scale,
+            ribbonCanvas.width * scale,
+            ribbonCanvas.height * scale
+          );
+          ctx.restore();
+
+          // 4. Hanging "for you" gift tag with pendulum swing
+          const tagSwing = Math.sin(t * 1.85 + 1.1) * 0.095 + curX * 0.04;
+          const tagAnchorX = (KNOT_X + 20 - CX) * scale;
+          const tagAnchorY = (KNOT_Y + 4 - CY) * scale;
+          ctx.save();
+          ctx.translate(tagAnchorX, tagAnchorY);
+          ctx.rotate(tagSwing);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = easedReveal;
+          ctx.drawImage(
+            tagCanvas,
+            -18 * scale,
+            -14 * scale,
+            tagCanvas.width * scale,
+            tagCanvas.height * scale
+          );
+          ctx.restore();
+
+          ctx.restore();
+
+          // Lightweight drifting pink petals
+          for (let i = 0; i < floatingPetals.length; i++) {
+            const p = floatingPetals[i];
+            const px = viewW * 0.5 + p.bx * Math.min(viewW, viewH * 1.15) + Math.sin(t * p.speed + p.phase) * 18;
+            const py = viewH * 0.46 + p.by * viewH + Math.cos(t * p.speed * 0.78 + p.phase) * 22;
+            const r = p.size * (0.75 + 0.35 * clamp(scale, 0.6, 1.3));
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(p.rot + t * p.rotSpeed);
+            ctx.globalAlpha = easedReveal;
+            ctx.fillStyle = "rgba(255,92,156,0.72)";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r, r * 0.56, 0, 0, TAU);
+            ctx.fill();
+            ctx.fillStyle = "rgba(255,214,234,0.65)";
+            ctx.beginPath();
+            ctx.ellipse(0, -r * 0.16, r * 0.55, r * 0.22, 0, 0, TAU);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Subtle twinkling sparkles (visible on both envelope intro & bouquet)
+        for (let i = 0; i < sparkles.length; i++) {
+          const s = sparkles[i];
+          const tw = Math.max(0, Math.sin(t * s.speed + s.phase));
+          if (tw < 0.05) continue;
+          const sx = viewW * 0.5 + s.x * Math.min(viewW, viewH * 1.1);
+          const sy = viewH * 0.46 + s.y * viewH;
+          ctx.fillStyle = `rgba(255,220,238,${(tw * 0.65).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.r, 0, TAU);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // Initialize once and run silky-smooth 60fps loop
+      resize();
+      preRenderBouquet();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
